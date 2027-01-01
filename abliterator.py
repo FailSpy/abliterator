@@ -248,14 +248,15 @@ class ModelAbliterator:
         return dirs
 
     def get_avg_projections(self, key: str, direction: Float[Tensor, 'd_model']) -> Tuple[Float[Tensor, 'd_model'], Float[Tensor, 'd_model']]:
-        dirs = self.calculate_mean_dirs(self,key)
+        dirs = self.calculate_mean_dirs(key)
         return (torch.dot(dirs['harmful_mean'], direction), torch.dot(dirs['harmless_mean'], direction))
 
     def get_layer_dirs(self, layer, key: str = None, include_overall_mean: bool=False) -> Dict[str, Float[Tensor, 'd_model']]:
         act_key = key or self.activation_layers[0]
-        if len(self.harmfuls[key]) < layer:
+        act_name = utils.get_act_name(act_key, layer)
+        if act_name not in self.harmful:
             raise IndexError("Invalid layer")
-        return self.calculate_mean_dirs(utils.get_act_name(act_key, layer), include_overall_mean=include_overall_mean)
+        return self.calculate_mean_dirs(act_name, include_overall_mean=include_overall_mean)
 
     def refusal_dirs(self, invert: bool = False) -> Dict[str, Float[Tensor, 'd_model']]:
         if not self.harmful:
@@ -481,7 +482,7 @@ class ModelAbliterator:
             print("WARNING: Modified; will restore model to current modified state each run")
         scores = []
         for direction in tqdm(dirs.items()):
-            score = self.test_dir(direction[1],N=N,use_hooks=use_hooks)[int(positive)]
+            score = self.test_dir(direction[1],N=N,use_hooks=use_hooks)['positive' if positive else 'negative']
             scores.append((score,direction))
         return sorted(scores,key=lambda x:x[0])
 
